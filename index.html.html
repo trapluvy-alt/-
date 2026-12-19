@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Мои растения</title>
+<meta name="claude:search" content="Трекер полива комнатных растений. Можно добавить растения с интервалом полива, смотреть календарь с днями полива и отмечать галочкой, что полито. Светлый зелёный дизайн, похоже на приложение для iPhone. Другие названия: напоминалка о поливе, plant care tracker.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#f3f7f1;--card:#fff;--tx:#1f2a22;--mut:#6b7c70;--ac:#3f8f5a;--ac2:#e3f1e6;--warn:#d9693b;--ln:#e1e9e1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a15;--card:#1b261f;--tx:#e8f0e9;--mut:#93a698;--ac:#6cc287;--ac2:#243a2b;--warn:#f08a5d;--ln:#2a3a2f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121a15;--card:#1b261f;--tx:#e8f0e9;--mut:#93a698;--ac:#6cc287;--ac2:#243a2b;--warn:#f08a5d;--ln:#2a3a2f;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,"SF Pro Text",system-ui,sans-serif;max-width:560px;margin:0 auto;padding:16px 16px 90px}
+h1{font-size:26px;margin:8px 0 2px}.sub{color:var(--mut);margin:0 0 16px}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:6px;background:var(--card);border-top:1px solid var(--ln);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+.tabs button{flex:1;max-width:180px;border:0;background:none;color:var(--mut);font:600 13px inherit;font-family:inherit;padding:8px;border-radius:12px}
+.tabs button.on{background:var(--ac2);color:var(--ac)}
+.card{background:var(--card);border-radius:16px;padding:12px 14px;margin:0 0 10px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.row{display:flex;align-items:center;gap:12px}.row .nm{flex:1}.nm b{display:block}.nm small{color:var(--mut)}
+.chk{width:30px;height:30px;border-radius:50%;border:2px solid var(--ac);background:none;color:#fff;font-size:17px;flex:none;padding:0}
+.chk.on{background:var(--ac)}.late{color:var(--warn)}
+h2{font-size:15px;color:var(--mut);margin:18px 4px 8px;font-weight:600}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal .h{color:var(--mut);font-size:12px}
+.d{aspect-ratio:1;border-radius:12px;border:0;background:var(--card);color:var(--tx);font:15px inherit;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0}
+.d.t{outline:2px solid var(--ac)}.d.s{background:var(--ac);color:#fff}.d.o{opacity:.35;background:none}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ac)}.d.s .dot{background:#fff}.dot.dn{background:var(--mut)}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.nav button{border:0;background:var(--card);color:var(--tx);width:38px;height:38px;border-radius:50%;font-size:18px}
+input,textarea{width:100%;padding:10px 12px;border:1px solid var(--ln);border-radius:12px;background:var(--bg);color:var(--tx);font:16px inherit;font-family:inherit;margin:4px 0}
+.g{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+.btn{border:0;background:var(--ac);color:#fff;font:600 16px inherit;font-family:inherit;padding:12px;border-radius:12px;width:100%;margin-top:6px}
+.x{border:0;background:none;color:var(--mut);font-size:20px;padding:4px 8px}
+label{font-size:13px;color:var(--mut)}.em{color:var(--mut);text-align:center;padding:24px 8px}
+</style>
+</head>
+<body>
+<h1>🌿 Мои растения</h1>
+<p class="sub" id="sub"></p>
+<main id="app"></main>
+<nav class="tabs"><button data-t="today">Сегодня</button><button data-t="cal">Календарь</button><button data-t="plants">Растения</button></nav>
+<script>
+const K='plants-v1';let S={plants:[]};
+try{S=JSON.parse(localStorage.getItem(K))||S}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const N=s=>{const[y,m,d]=s.split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5)};
+const fromN=n=>new Date(n*864e5).toISOString().slice(0,10);
+const add=(s,k)=>fromN(N(s)+k);
+const TD=()=>iso(new Date());
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MON=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+let tab='today',sel=TD(),cm=new Date();cm.setDate(1);
+const dueOn=(p,s)=>{const n=N(s)-N(p.next);return n>=0&&n%p.interval===0};
+const days=n=>n+' '+(n%10===1&&n%100!==11?'день':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?'дня':'дней');
+function toggle(id){const p=S.plants.find(x=>x.id===id),t=TD();
+ if(p.done.includes(t)){p.done=p.done.filter(d=>d!==t);if(p.prev)p.next=p.prev}
+ else{p.prev=p.next;p.done.push(t);p.next=add(t,p.interval)}
+ save();render()}
+function item(p,s,canCheck){const done=p.done.includes(s),late=!done&&N(p.next)<N(TD())&&s===TD();
+ return `<div class="card row"><div class="nm"><b>${esc(p.name)}</b><small class="${late?'late':''}">${done?'Полито ✓':late?'Просрочено на '+days(N(TD())-N(p.next)):'Раз в '+days(p.interval)}</small></div>${canCheck?`<button class="chk ${done?'on':''}" onclick="toggle(${p.id})" aria-label="Отметить полив">${done?'✓':''}</button>`:(done?'<span>✓</span>':'')}</div>`}
+function vToday(){const t=TD(),due=S.plants.filter(p=>N(p.next)<=N(t)),dn=S.plants.filter(p=>p.done.includes(t));
+ const list=[...new Set([...due,...dn])];
+ document.getElementById('sub').textContent=list.length?`Сегодня полить: ${due.length}`:'';
+ if(!S.plants.length)return '<div class="em">Пока нет растений.<br>Добавь их во вкладке «Растения».</div>';
+ if(!list.length){const nx=S.plants.map(p=>p.next).sort()[0];return `<div class="em">Сегодня поливать ничего не нужно 🎉<br>Ближайший полив: ${nx.split('-').reverse().join('.')}</div>`}
+ return list.map(p=>item(p,t,true)).join('')}
+function vCal(){const y=cm.getFullYear(),m=cm.getMonth(),first=(new Date(y,m,1).getDay()+6)%7,dim=new Date(y,m+1,0).getDate();
+ let h=`<div class="nav"><button onclick="mv(-1)">‹</button><b>${MON[m]} ${y}</b><button onclick="mv(1)">›</button></div><div class="cal">`+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<div class="h">${x}</div>`).join('');
+ for(let i=0;i<first;i++)h+='<div></div>';
+ for(let d=1;d<=dim;d++){const s=`${y}-${pad(m+1)}-${pad(d)}`;
+  const due=S.plants.some(p=>dueOn(p,s)),dn=S.plants.some(p=>p.done.includes(s));
+  h+=`<button class="d ${s===TD()?'t':''} ${s===sel?'s':''}" onclick="pick('${s}')">${d}<span style="display:flex;gap:2px;height:6px">${due?'<i class="dot"></i>':''}${dn?'<i class="dot dn"></i>':''}</span></button>`}
+ h+='</div>';
+ const L=S.plants.filter(p=>dueOn(p,sel)||p.done.includes(sel));
+ h+=`<h2>${sel.split('-').reverse().join('.')}</h2>`+(L.length?L.map(p=>item(p,sel,sel===TD())).join(''):'<div class="em">В этот день полива нет</div>');
+ return h}
+function vPlants(){
+ let h=S.plants.map(p=>`<div class="card row"><div class="nm"><b>${esc(p.name)}</b><small>Раз в ${days(p.interval)} · следующий: ${p.next.split('-').reverse().join('.')}</small></div><button class="x" onclick="del(${p.id})" aria-label="Удалить">✕</button></div>`).join('');
+ h+=`<h2>Добавить растение</h2><div class="card"><div class="g"><div><label>Название</label><input id="n" placeholder="Спатифиллум"></div><div><label>Раз в … дн.</label><input id="i" type="number" min="1" placeholder="5" inputmode="numeric"></div></div><label>Последний раз поливала</label><input id="l" type="date" value="${TD()}"><button class="btn" onclick="addOne()">Добавить</button></div>
+ <h2>Загрузить списком</h2><div class="card"><label>По строке на растение: название и интервал в днях</label><textarea id="b" rows="5" placeholder="Спатифиллум - 5&#10;Орхидея - 7&#10;Кактус - 21"></textarea><button class="btn" onclick="bulk()">Загрузить список</button></div>`;
+ return h}
+function addP(name,iv,last){S.plants.push({id:Date.now()+Math.floor(Math.random()*1e4),name,interval:iv,next:add(last,iv),done:[]})}
+function addOne(){const n=document.getElementById('n').value.trim(),i=parseInt(document.getElementById('i').value),l=document.getElementById('l').value||TD();
+ if(!n||!i||i<1)return;addP(n,i,l);save();render()}
+function bulk(){const lines=document.getElementById('b').value.split('\n');let c=0;
+ lines.forEach(r=>{const m=r.trim().match(/^(.+?)[\s;,:\t–—-]+(\d+)\s*(?:д|дн|дня|дней|день)?\.?$/i);if(m){addP(m[1].trim(),parseInt(m[2]),TD());c++}});
+ if(c){save();render()}}
+function del(id){S.plants=S.plants.filter(p=>p.id!==id);save();render()}
+function pick(s){sel=s;render()}
+function mv(k){cm=new Date(cm.getFullYear(),cm.getMonth()+k,1);render()}
+function render(){document.getElementById('sub').textContent='';
+ document.getElementById('app').innerHTML=tab==='today'?vToday():tab==='cal'?vCal():vPlants();
+ document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab))}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+render();
+</script>
+</body>
+</html>
